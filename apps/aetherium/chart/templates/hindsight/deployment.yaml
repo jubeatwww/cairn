@@ -1,5 +1,5 @@
-# hindsight: replays the recorded sessions from the views (tick_futures, tick_data,
-# orderbook_futures, orderbook), and serves its web cockpit on the same port. Its own data (scenarios,
+# hindsight: replays the recorded sessions from the views, one symbol at a time (tick_futures_of,
+# tick_data_of, orderbook_futures_of, orderbook_of), and serves its web cockpit on the same port. Its own data (scenarios,
 # watchlists, replay sessions, portfolios) is in the namespace's Postgres, schema hindsight, which
 # it creates and migrates when it starts. It only reads ClickHouse.
 #
