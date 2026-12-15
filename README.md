@@ -374,6 +374,8 @@ In each of those namespaces:
 
 `clickhouse` takes `size` to grow the volume and `image` to pin the version. Removing it only stops helmfile from managing the server; `helm uninstall` leaves it running, and deleting it (`kubectl -n <namespace> delete chi clickhouse`) still leaves its volume (`reclaimPolicy: Retain`). It's backed up nightly with its app's [backup](#backups): the server writes the backup itself, to `<backup.path>/<app>/` on the NAS, which it mounts at `/backups`. Like every pod that mounts the NAS, it can't start while the NAS is unreachable, and does once it's back.
 
+**The server's own logs** (`system.query_log`, `text_log`, `metric_log` and the rest) are kept `systemLogs.ttlDays` days (14), and `text_log` takes messages from `information` up: unbounded, they had outgrown the market data on its 30 GiB volume. Changing either restarts the server, and the server keeps each log table whose definition changed as `<name>_0`: drop those by hand (`DROP TABLE system.<name>_0`).
+
 **Upgrades.** Change `image` in `charts/clickhouse/values.yaml` (an LTS release, `YY.3` or `YY.8`) and run `helmfile apply`; the operator restarts the server on it. Read ClickHouse's changelog for backward-incompatible changes first, and try it on one app (`clickhouse.image` in its entry) right after a backup.
 
 ## Monitoring

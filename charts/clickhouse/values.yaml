@@ -29,6 +29,15 @@ resources:
   limits:
     memory: 2560Mi
 
+# The server's own logs (system.text_log, query_log, metric_log, ...), kept this many days. Without
+# a bound text_log, metric_log and asynchronous_metric_log grew past market-tap's data, about
+# 150 MiB a day; the operator's query_log, part_log and trace_log kept 30 days.
+# text_log takes the server's messages from textLogLevel up: the operator's logger level, debug,
+# put about 4 million lines a day in it.
+systemLogs:
+  ttlDays: 14
+  textLogLevel: information
+
 # Namespaces allowed in through the NetworkPolicy, besides the app's own.
 operatorNamespace: clickhouse-system   # infrastructure/clickhouse: the operator and its exporter
 

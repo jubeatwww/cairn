@@ -22,8 +22,34 @@ spec:
             key: password
       # From any address: the NetworkPolicy decides which pods reach the server at all.
       {{ .Values.user }}/networks/ip: "::/0"
-    {{- if .Values.backupName }}
+    # A change to a file here restarts the server (the operator's configurationRestartPolicy).
     files:
+      # The server's own logs, kept systemLogs.ttlDays days. The operator defines query_log,
+      # part_log and trace_log itself (config.d/01-clickhouse-0*.xml, an engine with a 30-day TTL):
+      # replaced here whole, this file being read after them; the rest take a TTL into their
+      # definitions. A log table whose definition changes is renamed by the server to <name>_0,
+      # with its rows, and a new one started: drop the old one by hand.
+      {{- $ttl := printf "event_date + INTERVAL %d DAY DELETE" (int .Values.systemLogs.ttlDays) }}
+      config.d/system-logs.xml: |
+        <clickhouse>
+          <text_log>
+            <level>{{ .Values.systemLogs.textLogLevel }}</level>
+            <ttl>{{ $ttl }}</ttl>
+          </text_log>
+          {{- range list "metric_log" "asynchronous_metric_log" "query_metric_log" "processors_profile_log" "background_schedule_pool_log" }}
+          <{{ . }}>
+            <ttl>{{ $ttl }}</ttl>
+          </{{ . }}>
+          {{- end }}
+          {{- range list "query_log" "part_log" "trace_log" }}
+          <{{ . }} replace="1">
+            <database>system</database>
+            <table>{{ . }}</table>
+            <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL {{ $ttl }}</engine>
+          </{{ . }}>
+          {{- end }}
+        </clickhouse>
+      {{- if .Values.backupName }}
       # BACKUP and RESTORE read and write only under the NAS mount (charts/backup).
       config.d/backups.xml: |
         <clickhouse>
@@ -31,7 +57,7 @@ spec:
             <allowed_path>/backups/</allowed_path>
           </backups>
         </clickhouse>
-    {{- end }}
+      {{- end }}
     clusters:
       - name: main
         layout:
