@@ -44,6 +44,39 @@ spec:
           annotations:
             summary: "{{`{{ $value }}`}} stock book file(s) not taken by amt-collector"
             description: "kubectl -n {{ .Release.Namespace }} logs deploy/amt-server | grep 'ob→collector'"
+        # The rules below compare when tasks last succeeded (a gauge per task, kept in the process
+        # only: after a restart each waits for the tasks to run again). A run that hangs never
+        # fails, so AmtTaskFailed misses it, and a task loop that errors out ends with no run at all.
+        #
+        # The day's stock books collected (stock_orderbook, done at 14:40) but not uploaded an hour
+        # later (stock_books_upload, from 14:50, takes a few minutes). Nothing is lost yet: the
+        # files stay in amt-data until the upload, which fills it in about a week (from 2026-12-07,
+        # a hung upload, found by the volume's alert nine days later).
+        - alert: AmtStockBooksNotUploaded
+          expr: >-
+            amt_task_last_success_timestamp_seconds{task="stock_orderbook"}
+            > on() (amt_task_last_success_timestamp_seconds{task="stock_books_upload"} or on() vector(0))
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "today's stock books haven't been uploaded"
+            description: "stock_books_upload in amt.task_runs (Postgres), and kubectl -n {{ .Release.Namespace }} logs deploy/amt-server."
+        # The morning login done (credentials_refresh: a trading day, both skip the holidays) and the
+        # stock collection neither done since nor running: its loop is gone, or the collection
+        # broke off. The login is done by about 08:02 and the collection starts at 08:25, hence 30
+        # minutes.
+        - alert: AmtStockCollectionNotRunning
+          expr: >-
+            (amt_task_last_success_timestamp_seconds{task="credentials_refresh"}
+              > on() (amt_task_last_success_timestamp_seconds{task="stock_orderbook"} or on() vector(0)))
+            unless on() (amt_ob_collection_active == 1)
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "a trading day, and the stocks' orderbook collection isn't running"
+            description: "stock_orderbook in amt.task_runs (Postgres), and kubectl -n {{ .Release.Namespace }} logs deploy/amt-server."
         # The server is down, or its metrics endpoint is.
         - alert: AmtMetricsAbsent
           expr: absent(up{job="amt-server-metrics"}) or up{job="amt-server-metrics"} == 0
