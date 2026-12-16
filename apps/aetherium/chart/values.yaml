@@ -7,7 +7,7 @@ images:
   # morning to sign in (node and Chromium). amt has a version tag since it hands its quotes to
   # amt-collector (market-tap's P3), so a rebuild can't change that unannounced; amt-login's is
   # still moving.
-  amt: ghcr.io/jubeatwww/amt:0.2.0
+  amt: ghcr.io/jubeatwww/amt:0.3.0
   amtLogin: ghcr.io/jubeatwww/amt-login:latest
   # amt-providers, the sources on the brokers' APIs (market-tap's providers/), one command each:
   # amt-futures, amt-stock-trades and amt-sinopac-stock-trades run it. A version tag, pulled once
@@ -77,10 +77,10 @@ resources:
       memory: 512Mi
   # A ReplaceUnits call holds its rows in memory. The largest a provider sends is one futures
   # product's day from Shioaji's history (TMF: 510,000 to 620,000 rows a day in November 2026,
-  # 708,000 when the market opened limit-down on 2026-11-06) or 200,000 stock trades (Fubon's, and
-  # amt-server's from MoneyDJ, both after the session); collectorMaxReplaceRows refuses a bigger
-  # call before it runs out of memory. At 512Mi one call of Fubon's got it killed (2026-10-28); at
-  # 1Gi the 14:05 reconcile took it to 940-980Mi on ordinary days, and TMF's 617,000 rows got it
+  # 708,000 when the market opened limit-down on 2026-11-06) or 200,000 stock trades (Fubon's, after
+  # the session); collectorMaxReplaceRows refuses a bigger call before it runs out of memory. At
+  # 512Mi one call of Fubon's got it killed (2026-10-28); at 1Gi the 14:05 reconcile took it to
+  # 940-980Mi on ordinary days, and TMF's 617,000 rows got it
   # killed (2026-11-20). The limit keeps the node's total within its memory.
   collector:
     requests:
